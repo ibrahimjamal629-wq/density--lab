@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مختبر كثافة السائل 3D</title>
+<meta name="claude:search" content="مختبر ثلاثي الأبعاد لتجربة كثافة السائل بأنبوبة اختبار محملة. اضغط على أي أداة لقراءة تعريفها، وأضف أوزاناً وشاهد الأنبوبة تنغمر.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#10303b;color:#eef7f8;font:15px/1.7 Tahoma,sans-serif}
+header{padding:8px 14px}h1{font-size:1.15rem;margin:0}
+#stage{flex:1;min-height:200px;touch-action:none;background:linear-gradient(#cfe4ea,#f4f9fa)}
+footer{padding:8px 12px;max-height:48%;overflow:auto}
+button{font:inherit;color:inherit;background:none;border:1px solid #4cc4da;border-radius:4px;padding:5px 10px;margin:3px;cursor:pointer}
+button.on{background:#4cc4da;color:#10303b}
+#info{background:#eef7f8;color:#10303b;border-radius:6px;padding:8px 12px;margin:6px 0}#info b{font-size:1.1rem}
+</style></head><body>
+<header><h1>تجربة كثافة السائل</h1>دوس على أي أداة حتى تشوف تعريفها، واسحب حتى تدوّر.</header>
+<div id="stage"></div>
+<footer><div id="info" aria-live="polite"><b>اختر أداة</b><br>من المشهد أو من الأزرار.</div>
+<div id="tools"></div>
+<div><button id="sim" class="on">▶ Simulate</button><button data-a="1">أضف 1 غم</button><button data-a="2">أضف 2 غم</button><button data-a="5">أضف 5 غم</button><button data-a="0">تصفير</button><button id="liq">بدّل السائل</button></div>
+<div id="live"></div><div id="log" aria-live="polite"></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+const INFO={
+tube:['أنبوبة الاختبار','Test tube','أنبوبة زجاجية واسعة ومنتظمة المقطع، تطفو عمودياً بالسائل وتوضع بداخلها الأوزان.'],
+beaker:['الكأس الزجاجي','Beaker','وعاء يحتوي السائل، ولازم يكون أعمق وأوسع من الأنبوبة حتى تطفو بدون ما تلمسه.'],
+liquid:['السائل','Liquid','المادة المطلوب قياس كثافتها، مثل الماء أو السبيرتو. يدفع الأنبوبة للأعلى بقوة الطفو.'],
+scale:['المقياس الورقي','Millimetre scale','شريط من ورق الرسم البياني داخل الأنبوبة، يقيس عمق الانغمار بالمليمتر.'],
+weights:['الأوزان','Weights','أثقال 1 و2 و5 غم، كل إضافة تخلي الأنبوبة تنزل أكثر.'],
+shot:['كرات الرصاص','Lead shot','كرات ثقيلة بقعر الأنبوبة تخليها تطفو بشكل عمودي ومستقر.'],
+sand:['الرمل','Sand','بديل لكرات الرصاص لتثقيل الأنبوبة حتى توقف عمودياً.'],
+caliper:['القدمة (الفيرنية)','Vernier calipers','أداة دقيقة لقياس القطر الخارجي للأنبوبة. افحص خطأ الصفر قبل القياس.']};
+let sel;
+function show(k){const t=INFO[k];$('info').innerHTML=`<b>${t[0]}</b> <span dir="ltr">${t[1]}</span><br>${t[2]}`;sel=k;document.querySelectorAll('#tools button').forEach(b=>b.className=b.dataset.k==k?'on':'')}
+for(const k in INFO){const b=document.createElement('button');b.textContent=INFO[k][0];b.dataset.k=k;b.onclick=()=>show(k);$('tools').appendChild(b)}
+let m=0,sp=false;
+const depth=g=>4*(30+g)/1000/(Math.PI*.025**2*(sp?820:1000))*100;
+function text(){$('live').textContent=`${sp?'السبيرتو':'الماء'}: الحمل ${m} غم، الإزاحة x = ${((depth(m)-depth(0))*10).toFixed(1)} mm`}
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=+b.dataset.a;m=a?Math.min(10,m+a):0;text()});
+$('liq').onclick=()=>{sp=!sp;m=0;text()};text();
+let timer;
+const stop=()=>{clearInterval(timer);timer=0;$('sim').textContent='▶ Simulate'};
+document.querySelectorAll('[data-a],#liq').forEach(b=>b.addEventListener('click',()=>{stop();$('log').innerHTML=''}));
+$('sim').onclick=()=>{
+if(timer){stop();return}
+let i=0,sum=0,rows='';
+const step=()=>{m=i;text();const x=Math.round((depth(i)-depth(0))*20)/2;sum+=i*x;rows+=`<br>الحمل ${i} غم ← x = ${x.toFixed(1)} mm`;
+$('log').innerHTML=`<b>الخطوة ${i+1} من 9</b>${rows}`;
+if(i==8){stop();const slope=sum/204,rho=4/(Math.PI*.025**2*slope);$('log').innerHTML=`<p><b>النتيجة: ρ = ${rho.toFixed(0)} kg/m³</b><br>الميل = ${slope.toFixed(3)} mm/g، والقطر d = 25 mm</p>${rows}`}i++};
+$('sim').textContent='⏸ إيقاف';step();timer=setInterval(step,1500)};
+try{
+const el=$('stage'),R=new THREE.WebGLRenderer({antialias:true,alpha:true}),S=new THREE.Scene(),C=new THREE.PerspectiveCamera(40,1,.1,200);
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.domElement.style.display='block';el.appendChild(R.domElement);
+S.add(new THREE.HemisphereLight(0xffffff,0x667788,1.05));
+const W=new THREE.Group();S.add(W);
+const mat=(c,o=1)=>new THREE.MeshPhongMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o==1,side:THREE.DoubleSide});
+const grp=(k,x=0,z=0,p=W)=>{const g=new THREE.Group();g.position.set(x,0,z);g.userData.k=k;p.add(g);return g};
+const add=(p,g,c,x,y,z,o)=>{const q=new THREE.Mesh(g,mat(c,o));q.position.set(x,y,z);p.add(q);return q};
+const cyl=(r,h,open)=>new THREE.CylinderGeometry(r,r,h,32,1,open),box=(a,b,c)=>new THREE.BoxGeometry(a,b,c);
+add(W,box(26,.5,13),0x8a6a4a,0,-.3,0);
+const bk=grp('beaker');add(bk,cyl(3.2,11.5,true),0x7fb8c8,0,5.75,0,.22);add(bk,cyl(3.2,.15),0x7fb8c8,0,.05,0,.6);
+const rim=add(bk,new THREE.TorusGeometry(3.2,.1,8,48),0x6fa0b0,0,11.5,0);rim.rotation.x=Math.PI/2;
+const liq=add(grp('liquid'),cyl(3.1,10.1),0x2f9fd0,0,5.15,0,.32);
+const tube=grp('tube');add(tube,cyl(1.25,12,true),0x99bbcc,0,7.25,0,.28);
+add(tube,new THREE.SphereGeometry(1.25,32,12,0,7,Math.PI/2,Math.PI/2),0x99bbcc,0,1.25,0,.35);
+const sc=grp('scale',0,0,tube);add(sc,box(.8,4.4,.05),0xffffff,0,8,1.18);
+for(let i=0;i<=40;i+=2)add(sc,box(i%10?.3:.6,.035,.03),0x111111,0,6.1+i*.1,1.23);
+const shot=grp('shot',0,0,tube);for(let i=0;i<30;i++){const a=i*2.4,r=Math.sqrt(i%10/10)*.9;add(shot,new THREE.SphereGeometry(.24,8,8),0x586068,Math.cos(a)*r,.55+i*.035,Math.sin(a)*r)}
+const inside=grp('weights',0,0,tube);const wt=[...Array(10)].map((_,i)=>add(inside,cyl(.55,.28),0xc9a227,0,1.9+i*.33,0));
+const set=grp('weights',-6.5,2);[[.5,.8,0],[.7,1.1,1.5],[.95,1.7,3.5]].forEach(([r,h,x])=>{add(set,cyl(r,h),0xc9a227,x,h/2,0);add(set,cyl(r*.35,.35),0xa8861c,x,h+.17,0)});
+const dish=(k,x,z,c,s,n)=>{const g=grp(k,x,z);add(g,cyl(1.7,.25),0xdddddd,0,.12,0);for(let i=0;i<n;i++){const a=i*2.4,r=Math.sqrt(i/n)*1.4;add(g,new THREE.SphereGeometry(s,6,6),c,Math.cos(a)*r,.3+(1-r/1.5)*.6,Math.sin(a)*r)}};
+dish('sand',-9.5,-2,0xd9b56c,.22,70);dish('shot',8.5,-2.5,0x586068,.3,35);
+const cp=grp('caliper',7.5,3);add(cp,box(7,.3,.7),0x9aa6ad,0,.3,0);
+[-3.2,-1].forEach(x=>add(cp,box(.45,.3,2.6),0x6d7a82,x,.32,.9));add(cp,box(1.5,.45,1),0x44525a,-.6,.35,0);
+let ry=0,rx=.35,px,py,moved;const ray=new THREE.Raycaster();
+el.onpointerdown=e=>{px=e.clientX;py=e.clientY;moved=0;el.setPointerCapture(e.pointerId)};
+el.onpointermove=e=>{if(!el.hasPointerCapture(e.pointerId))return;const dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);ry+=dx*.008;rx=Math.max(.05,Math.min(1.1,rx+dy*.005));px=e.clientX;py=e.clientY};
+el.onpointerup=e=>{if(moved>8)return;const b=el.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},C);
+const keys=ray.intersectObjects(W.children,true).map(h=>{let o=h.object;while(o&&!o.userData.k)o=o.parent;return o&&o.userData.k}).filter(Boolean);
+if(!keys.length)return;show(keys.find(k=>k!='beaker'&&k!='liquid'&&k!='tube')||keys.find(k=>k=='tube')||keys[0])};
+let y=4.1,w=0,h=0;
+(function loop(){
+if(el.clientWidth!=w||el.clientHeight!=h){w=el.clientWidth;h=el.clientHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix()}
+const d=Math.max(30,34/C.aspect);y+=(10.2-depth(m)-y)*.08;tube.position.y=y;wt.forEach((o,i)=>o.visible=i<m);
+inside.visible=m>0;liq.material.color.setHex(sp?0x9b6fd0:0x2f9fd0);
+W.rotation.y=ry;C.position.set(0,7+Math.sin(rx)*d,Math.cos(rx)*d);C.lookAt(0,6,0);R.render(S,C);requestAnimationFrame(loop)})();
+}catch(e){$('stage').textContent='العرض ثلاثي الأبعاد غير متاح على هذا الجهاز، لكن التعريفات تشتغل من الأزرار.'}
+</script></body></html>
